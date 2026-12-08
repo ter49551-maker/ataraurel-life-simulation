@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#f7c9df"><meta name="description" content="Ataraurel — dunia kecil untuk berdua">
+<title>Ataraurel — Our Little World</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#bfe8ee;color:#573c59}#game{position:fixed;inset:0}canvas{display:block}
+.panel{position:fixed;z-index:5;background:#fffaf4dd;border:1px solid #fff;border-radius:18px;padding:12px 14px;box-shadow:0 8px 25px #7b668522;backdrop-filter:blur(10px)}
+#brand{top:12px;left:12px;font-weight:900;letter-spacing:2px;color:#9d5d88;font-size:14px}
+#status{top:12px;right:12px;font-size:12px;max-width:55%;text-align:right}
+#help{left:12px;bottom:12px;font-size:12px;max-width:230px;line-height:1.4}
+#actions{right:12px;bottom:16px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:55%}
+button{border:0;border-radius:999px;padding:11px 14px;background:#e99ac1;color:#fff;font-weight:800;box-shadow:0 4px 0 #c978a1;cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #c978a1}
+#menu{position:fixed;z-index:10;inset:0;background:linear-gradient(145deg,#fbe2edee,#d7f1f1ee);display:grid;place-items:center;padding:18px}
+.card{width:min(440px,100%);background:#fffaf4;border-radius:26px;padding:24px;box-shadow:0 18px 60px #8c638333;text-align:center}
+h1{margin:0;color:#b76c99;font-size:34px;letter-spacing:3px} .sub{margin:4px 0 18px;color:#8d7186}
+input{width:100%;padding:13px;border:1px solid #e9cbdc;border-radius:13px;margin:6px 0;font-size:16px;background:white;color:#573c59}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.note{font-size:12px;line-height:1.5;color:#826f7d;margin-top:12px}
+#toast{position:fixed;z-index:8;top:65px;left:50%;transform:translateX(-50%);background:#fffaf4;border-radius:20px;padding:10px 16px;display:none;box-shadow:0 5px 20px #7655}
+#stick{position:fixed;z-index:6;left:20px;bottom:92px;width:122px;height:122px;border-radius:50%;background:#ffffff77;border:2px solid #fff9;display:block;touch-action:none;box-shadow:0 5px 18px #76553322}
+#nub{position:absolute;width:48px;height:48px;left:32px;top:32px;border-radius:50%;background:#e99ac1dd;border:2px solid white}
+@media(min-width:800px){#stick{display:block}}
+
+#lifeButtons button{font-size:11px;padding:9px 11px}
+#lifeHUD .panel{position:static;padding:8px 10px}
+#lifePanel .lifeItem{padding:10px;border:1px solid #ead3df;border-radius:12px;margin:7px 0;background:#fff}
+#lifePanel .lifeItem button{float:right;padding:7px 10px}
+#game canvas{touch-action:none}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="brand" class="panel">♡ ATARAUREL</div>
+<div id="status" class="panel">ATARAUREL · Life Simulation</div>
+<div id="help" class="panel">Joystick kiri untuk bergerak. Geser layar kanan/kiri untuk memutar kamera. Gunakan Bangun, Pekerjaan, dan Kota untuk simulasi kehidupan. ❤️</div>
+<div id="stick"><div id="nub"></div></div>
+<div id="actions" class="panel"><button onclick="emote('♡')">♡ Love</button><button onclick="emote('☺')">☺ Hai</button><button onclick="emote('✦')">✦ Dance</button></div>
+<div id="toast"></div>
+
+
+<div id="lifeHUD" style="display:none;position:fixed;z-index:6;top:58px;left:12px;display:none;gap:6px;flex-wrap:wrap;max-width:68%">
+ <span class="panel" id="clockHUD" style="font-size:12px">08:00 · Senin</span>
+ <span class="panel" id="moneyHUD" style="font-size:12px">💰 500</span>
+ <span class="panel" id="jobHUD" style="font-size:12px">Belum bekerja</span>
+</div>
+<div id="lifeButtons" style="display:none;position:fixed;z-index:7;left:12px;top:110px;gap:6px;flex-wrap:wrap;max-width:65%">
+ <button onclick="openLife('build')">🏗️ Bangun</button><button onclick="openLife('jobs')">💼 Pekerjaan</button><button onclick="openLife('city')">🏛️ Kota</button>
+</div>
+<div id="lifePanel" style="display:none;position:fixed;z-index:12;inset:0;background:#f8e4efed;place-items:center;padding:14px">
+ <div class="card" style="max-width:480px;max-height:88vh;overflow:auto;text-align:left">
+  <div style="display:flex;justify-content:space-between;align-items:center"><h2 id="lifeTitle" style="margin:0;color:#b76c99">ATARAUREL</h2><button onclick="closeLife()" style="padding:7px 12px">Tutup</button></div>
+  <div id="lifeContent" style="margin-top:14px"></div>
+ </div>
+</div>
+<div id="buildHint" class="panel" style="display:none;bottom:155px;left:50%;transform:translateX(-50%);font-size:12px">Pilih bangunan, lalu ketuk tanah untuk menempatkan.</div>
+
+<div id="roomPanel" style="display:none;position:fixed;z-index:11;inset:0;background:#f8e4efed;place-items:center;padding:16px">
+ <div class="card" style="max-width:460px">
+  <h1>ATARAUREL</h1><div class="sub">MULTIPLAYER WORLD ♡</div>
+  <div style="text-align:left;font-weight:800;margin:12px 0 6px">Pilih dunia</div>
+  <div class="row"><button id="createPrivate">Buat Private</button><button id="createPublic">Buat Public</button></div>
+  <input id="roomCode" maxlength="12" placeholder="Masukkan kode room">
+  <button id="joinRoom" style="width:100%">JOIN ROOM</button>
+  <div id="roomList" style="text-align:left;margin-top:12px;max-height:120px;overflow:auto;font-size:13px"></div>
+  <div id="roomStatus" class="note">Hubungkan server untuk bermain online.</div>
+  <button id="backMenu" style="width:100%;margin-top:10px;background:#a98cae">Kembali</button>
+ </div>
+</div>
+<div id="onlineBadge" class="panel" style="display:none;top:58px;left:12px;font-size:12px">Room: —</div>
+<div id="chatBox" class="panel" style="display:none;right:12px;top:100px;width:min(270px,65vw);font-size:12px">
+ <div id="chatLog" style="height:90px;overflow:auto;margin-bottom:6px"></div>
+ <div style="display:flex;gap:4px"><input id="chatInput" placeholder="Chat room..." style="margin:0;min-width:0;padding:8px"><button id="sendChat" style="padding:8px 10px">Kirim</button></div>
+</div>
+
+<div id="menu"><div class="card">
+<h1>ATARAUREL</h1><div class="sub">Our Little World, Just Us ♡</div>
+<input id="nickname" maxlength="16" placeholder="Nama karakter kamu" value="Ayu">
+<div class="row"><button onclick="startGame()">Masuk Dunia ♡</button><button onclick="howto()">Cara Main</button></div>
+<div class="note" id="menunote">Prototype multiplayer blocky. Sambungkan ke server ATARAUREL untuk membuat room private/public dan bermain online.</div>
+</div></div>
+<script src="/socket.io/socket.io.js"></script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const mount=document.getElementById('game');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xbde8ed); scene.fog=new THREE.Fog(0xbde8ed,24,62);
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,120);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8b9b91,2));
+const sun=new THREE.DirectionalLight(0xfff1d7,2.2);sun.position.set(-8,15,8);sun.castShadow=true;scene.add(sun);
+const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.9});
+const grass=mat(0x8fcf9d), path=mat(0xe8d3b2), pink=mat(0xf3a9ca), cream=mat(0xffe9c9), wood=mat(0xb77b59), roof=mat(0xc77d9f), water=mat(0x78cbd9), leaf=mat(0x65a978);
+function box(w,h,d,m,x,y,z){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+function ground(w,d,m,x,z){let o=new THREE.Mesh(new THREE.PlaneGeometry(w,d),m);o.rotation.x=-Math.PI/2;o.position.set(x,0,z);o.receiveShadow=true;scene.add(o);return o}
+ground(90,90,grass,0,0);ground(7,90,path,0,0);ground(90,6,path,0,4);ground(90,20,water,0,-36);
+function tree(x,z){box(.45,2,.45,wood,x,1,z);let a=new THREE.Mesh(new THREE.SphereGeometry(1.35,8,6),leaf);a.position.set(x,3,z);a.castShadow=true;scene.add(a)}
+for(let i=0;i<22;i++){let x=(i%2?1:-1)*(9+Math.random()*23),z=-27+Math.random()*56;tree(x,z)}
+// house
+box(12,5,9,cream,-15,2.5,-8);let r=new THREE.Mesh(new THREE.ConeGeometry(8,4,4),roof);r.rotation.y=Math.PI/4;r.position.set(-15,7,-8);r.castShadow=true;scene.add(r);
+box(2,3,.25,wood,-15,1.5,-3.36);box(2,2,.2,water,-18,3,-3.3);box(2,2,.2,water,-12,3,-3.3);
+box(12,.25,9,wood,-15,.15,-8);
+// garden gazebo
+box(8,.35,8,cream,15,.2,8);for(let x of [12,18])for(let z of [5,11])box(.25,4,.25,wood,x,2,z);box(8,.3,8,roof,15,4,8);
+// benches
+box(3,.35,.8,wood,8,.7,-3);box(3,.3,.25,wood,8,1.2,-3.25);
+// flowers
+for(let i=0;i<35;i++){let x=(Math.random()-.5)*40,z=(Math.random()-.5)*40;if(Math.abs(x)>6) {let f=new THREE.Mesh(new THREE.SphereGeometry(.16,7,5),mat([0xffc1dc,0xffe28c,0xffffff][i%3]));f.position.set(x,.35,z);scene.add(f)}}
+// avatar
+function makeAvatar(color, name){
+  const g=new THREE.Group();
+  const skin=mat(0xffd2ad), shirt=mat(color), pants=mat(0x405b86), shoes=mat(0x353342), hair=mat(0x49352f), eye=mat(0x29212a);
+  function block(parent,w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+  // Roblox-inspired blocky R6 body proportions
+  block(g,.92,1.05,.48,shirt,0,1.55,0);                 // torso
+  block(g,.78,.78,.78,skin,0,2.48,0);                  // square head
+  block(g,.82,.22,.82,hair,0,2.94,-.015);              // hair cap
+  block(g,.16,.23,.78,hair,-.31,2.78,.02);             // side hair
+  block(g,.16,.23,.78,hair,.31,2.78,.02);
+  // face on front (+Z)
+  block(g,.075,.075,.035,eye,-.17,2.52,.414);
+  block(g,.075,.075,.035,eye,.17,2.52,.414);
+  block(g,.18,.035,.035,mat(0x9b5865),0,2.34,.414);
+  // block arms with shoulder pivot for simple walk cycle
+  const leftArm=new THREE.Group();leftArm.position.set(-.59,1.95,0);g.add(leftArm);
+  block(leftArm,.34,.95,.42,shirt,0,-.46,0);
+  block(leftArm,.34,.30,.42,skin,0,-1.08,0);
+  const rightArm=new THREE.Group();rightArm.position.set(.59,1.95,0);g.add(rightArm);
+  block(rightArm,.34,.95,.42,shirt,0,-.46,0);
+  block(rightArm,.34,.30,.42,skin,0,-1.08,0);
+  // separated square legs and shoes
+  const leftLeg=new THREE.Group();leftLeg.position.set(-.24,1.02,0);g.add(leftLeg);
+  block(leftLeg,.42,.95,.46,pants,0,-.46,0);
+  block(leftLeg,.44,.24,.62,shoes,0,-1.02,.07);
+  const rightLeg=new THREE.Group();rightLeg.position.set(.24,1.02,0);g.add(rightLeg);
+  block(rightLeg,.42,.95,.46,pants,0,-.46,0);
+  block(rightLeg,.44,.24,.62,shoes,0,-1.02,.07);
+  // small name tag marker above head
+  const halo=new THREE.Mesh(new THREE.TorusGeometry(.48,.035,6,20),mat(0xffd5e8));
+  halo.rotation.x=Math.PI/2;halo.position.y=3.22;g.add(halo);
+  g.userData={leftArm,rightArm,leftLeg,rightLeg,name};
+  scene.add(g);return g;
+}
+let player,other;let keys={};let joy={x:0,y:0};let active=false;
+const remotes=new Map();let socket=null;let currentRoom=null;let netReady=false;
+let buildMode=false, selectedBuilding=null, placedBuildings=new Map(), cameraYaw=0, cameraPitch=.48, dragCam=null;
+let wallet=500, currentJob=null, gameMinutes=8*60, gameDay=0, lastSalaryDay=-1, jobApplications=[];
+const buildingTypes=[
+ {id:'house',name:'Rumah',cost:300,color:0xffd6e7,h:3},
+ {id:'farm',name:'Lahan pertanian',cost:120,color:0x8fcf78,h:.4},
+ {id:'barn',name:'Peternakan',cost:220,color:0xc58b63,h:2.5},
+ {id:'office',name:'Kantor',cost:650,color:0x9bbbd7,h:5},
+ {id:'police',name:'Kantor polisi',cost:700,color:0x6689bd,h:4},
+ {id:'fire',name:'Pos damkar',cost:650,color:0xe56e55,h:3.5},
+ {id:'hospital',name:'Rumah sakit',cost:1000,color:0xf1f4fa,h:5},
+ {id:'prison',name:'Penjara',cost:800,color:0x8d929b,h:3.5},
+ {id:'cityhall',name:'Balai kota',cost:1200,color:0xe5c88e,h:5},
+ {id:'school',name:'Sekolah',cost:850,color:0xf0d28d,h:4}
+];
+const jobTypes=[
+ {id:'farmer',name:'Petani',salary:80,shift:'06:00–14:00',building:'farm'},
+ {id:'rancher',name:'Peternak',salary:90,shift:'06:00–14:00',building:'barn'},
+ {id:'office',name:'Pegawai kantor',salary:120,shift:'09:00–17:00',building:'office'},
+ {id:'police',name:'Polisi',salary:140,shift:'08:00–16:00',building:'police'},
+ {id:'firefighter',name:'Petugas damkar',salary:145,shift:'08:00–16:00',building:'fire'},
+ {id:'doctor',name:'Dokter',salary:180,shift:'08:00–16:00',building:'hospital'},
+ {id:'nurse',name:'Perawat',salary:130,shift:'08:00–16:00',building:'hospital'},
+ {id:'paramedic',name:'Petugas ambulans',salary:135,shift:'08:00–16:00',building:'hospital'},
+ {id:'mayor',name:'Wali kota',salary:220,shift:'09:00–17:00',building:'cityhall'},
+ {id:'president',name:'Presiden',salary:350,shift:'09:00–17:00',building:'cityhall'}
+];
+function setRoomStatus(s){document.getElementById('roomStatus').textContent=s}
+function connectSocket(){
+ if(socket && socket.connected)return Promise.resolve(true);
+ if(typeof io==='undefined'){setRoomStatus('Library multiplayer belum termuat. Periksa koneksi server.');return Promise.resolve(false)}
+ socket=io({transports:['websocket','polling']});
+ return new Promise(resolve=>{socket.once('connect',()=>{netReady=true;attachSocketEvents();setRoomStatus('Terhubung ke server. Pilih atau buat room.');resolve(true)});socket.once('connect_error',()=>{netReady=false;setRoomStatus('Server belum terhubung. Deploy server terlebih dahulu.');resolve(false)});});
+}
+async function refreshRooms(){const ok=await connectSocket();if(!ok)return;socket.emit('list-rooms',rooms=>{const el=document.getElementById('roomList');el.innerHTML='<b>Public rooms</b><br>'+(rooms.length?rooms.map(r=>`${r.code} · ${r.count}/${r.capacity} <button style="padding:5px 9px" onclick="joinListedRoom('${r.code}')">Join</button>`).join('<br>'):'Belum ada public room.');});}
+window.joinListedRoom=(code)=>joinByCode(code);
+function enterWorld(data){
+ currentRoom=data.room;active=true;
+ document.getElementById('lifeHUD').style.display='flex';document.getElementById('lifeButtons').style.display='flex';moneyText();clockText();jobText();
+ if(!player){player=makeAvatar(0xe99ac1,window.playerName||'Pemain');player.position.set(0,0,10)}
+ document.getElementById('roomPanel').style.display='none';
+ document.getElementById('onlineBadge').style.display='block';
+ document.getElementById('onlineBadge').textContent=`Room ${data.room.code} · ${data.room.count}/${data.room.capacity}`;
+ document.getElementById('chatBox').style.display='block';
+ document.getElementById('status').textContent='ONLINE · '+data.room.type.toUpperCase();
+ toast('Berhasil masuk room '+data.room.code+' ♡');
+ data.players.forEach(p=>{if(p.id!==socket.id)addRemote(p)});if(data.state){(data.state.buildings||[]).forEach(b=>addBuilding(b.type,b.x,b.z,b.id))}
+}
+function addRemote(p){if(remotes.has(p.id))return;const a=makeAvatar(0x8eb8e9,p.name||'Player');a.position.set(p.x||0,0,p.z||0);remotes.set(p.id,a)}
+function removeRemote(id){const a=remotes.get(id);if(a){scene.remove(a);remotes.delete(id)}}
+async function createRoom(type){if(!await connectSocket())return;socket.emit('create-room',{name:window.playerName||'Pemain',type},res=>{if(!res.ok){setRoomStatus(res.error);return}enterWorld(res)})}
+async function joinByCode(code){if(!await connectSocket())return;socket.emit('join-room',{code,name:window.playerName||'Pemain'},res=>{if(!res.ok){setRoomStatus(res.error);return}enterWorld(res)})}
+document.getElementById('createPrivate').onclick=()=>createRoom('private');
+document.getElementById('createPublic').onclick=()=>createRoom('public');
+document.getElementById('joinRoom').onclick=()=>joinByCode(document.getElementById('roomCode').value.trim());
+document.getElementById('backMenu').onclick=()=>{document.getElementById('roomPanel').style.display='none';document.getElementById('menu').style.display='grid'};
+document.getElementById('sendChat').onclick=()=>{const i=document.getElementById('chatInput');if(i.value.trim()&&socket&&currentRoom){socket.emit('chat',i.value.trim());i.value=''}};
+document.getElementById('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('sendChat').click()});
+function attachSocketEvents(){if(!socket||socket._ataraurelEvents)return;socket._ataraurelEvents=true;socket.on('player-joined',p=>addRemote(p));socket.on('player-left',id=>removeRemote(id));socket.on('player-moved',p=>{const a=remotes.get(p.id);if(a){a.position.set(p.x,0,p.z);a.rotation.y=p.rotation||0}});socket.on('chat',m=>{const l=document.getElementById('chatLog');l.innerHTML+=`<div><b>${escapeHtml(m.name)}:</b> ${escapeHtml(m.text)}</div>`;l.scrollTop=l.scrollHeight});socket.on('room-count',d=>{document.getElementById('onlineBadge').textContent=`Room ${d.code} · ${d.count}/${d.capacity}`});socket.on('building-placed',b=>{if(!placedBuildings.has(b.id))addBuilding(b.type,b.x,b.z,b.id)});socket.on('room-state',state=>{(state.buildings||[]).forEach(b=>{if(!placedBuildings.has(b.id))addBuilding(b.type,b.x,b.z,b.id)})})}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+let moveSend=0;
+function startGame(){let n=document.getElementById('nickname').value.trim()||'Pemain';window.playerName=n;document.getElementById('menu').style.display='none';document.getElementById('roomPanel').style.display='grid';refreshRooms();}
+
+function moneyText(){document.getElementById('moneyHUD').textContent='💰 '+wallet.toLocaleString('id-ID')}
+function clockText(){let h=Math.floor(gameMinutes/60)%24,m=gameMinutes%60;document.getElementById('clockHUD').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+' · '+['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'][gameDay%7]}
+function jobText(){document.getElementById('jobHUD').textContent=currentJob?'💼 '+currentJob.name:'Belum bekerja'}
+function openLife(kind){
+ const panel=document.getElementById('lifePanel'),content=document.getElementById('lifeContent'),title=document.getElementById('lifeTitle');
+ panel.style.display='grid';buildMode=false;document.getElementById('buildHint').style.display='none';
+ if(kind==='build'){
+  title.textContent='🏗️ Bangun Kota';
+  content.innerHTML='<p>Pilih bangunan. Setelah memilih, ketuk tanah di dunia untuk menempatkannya. Biaya dipotong dari uangmu.</p>'+buildingTypes.map(b=>`<div class="lifeItem"><b>${b.name}</b><br><small>Harga: 💰 ${b.cost}</small><button onclick="selectBuild('${b.id}')">Pilih</button></div>`).join('');
+ }else if(kind==='jobs'){
+  title.textContent='💼 Bursa Kerja';
+  content.innerHTML='<p>Ajukan lamaran untuk pekerjaan. Beberapa jabatan pemerintahan memiliki posisi terbatas dan perlu disetujui pemilik kota (demo: langsung diterima).</p>'+jobTypes.map(j=>`<div class="lifeItem"><b>${j.name}</b><br><small>Gaji: 💰 ${j.salary}/hari · Jadwal: ${j.shift}</small><button onclick="applyJob('${j.id}')">Lamar</button></div>`).join('')+(currentJob?`<p>Pekerjaan saat ini: <b>${currentJob.name}</b> <button onclick="quitJob()">Resign</button></p>`:'');
+ }else{
+  title.textContent='🏛️ Pemerintahan & Layanan Kota';
+  content.innerHTML='<p>Kota bisa berkembang dengan membangun fasilitas umum dan mengisi peran layanan.</p>'+['Wali kota','Presiden','Polisi','Damkar','Rumah sakit','Ambulans','Penjara','Kantor pemerintahan'].map((x,i)=>`<div class="lifeItem"><b>${x}</b><br><small>${['Mengatur aturan dan anggaran kota','Memimpin pemerintahan','Menjaga keamanan','Menangani kebakaran','Layanan kesehatan','Layanan darurat','Fasilitas tahanan','Administrasi publik'][i]}</small></div>`).join('');
+ }
+}
+window.openLife=openLife;
+window.closeLife=()=>document.getElementById('lifePanel').style.display='none';
+window.selectBuild=(id)=>{selectedBuilding=buildingTypes.find(b=>b.id===id);buildMode=true;document.getElementById('lifePanel').style.display='none';document.getElementById('buildHint').style.display='block';toast('Mode bangun: ketuk tanah untuk menempatkan '+selectedBuilding.name)};
+window.applyJob=(id)=>{currentJob=jobTypes.find(j=>j.id===id);jobApplications.push({job:id,at:Date.now(),status:'Diterima'});jobText();if(socket&&currentRoom)socket.emit('job-apply',{job:id,name:currentJob.name});toast('Lamaran diterima: '+currentJob.name+'! Jadwal '+currentJob.shift);openLife('jobs')};
+window.quitJob=()=>{currentJob=null;jobText();toast('Kamu sudah resign.');openLife('jobs')};
+function addBuilding(type,x,z,id){
+ const def=buildingTypes.find(b=>b.id===type);if(!def)return;
+ const group=new THREE.Group();const base=new THREE.Mesh(new THREE.BoxGeometry(4,def.h,4),mat(def.color));base.position.y=def.h/2;base.castShadow=true;base.receiveShadow=true;group.add(base);
+ const roofM=mat(0x986c89);const roofObj=new THREE.Mesh(new THREE.BoxGeometry(4.4,.35,4.4),roofM);roofObj.position.y=def.h+.18;roofObj.castShadow=true;group.add(roofObj);
+ // windows and front door for recognizable buildings
+ for(let sx of [-1,1]){let win=new THREE.Mesh(new THREE.BoxGeometry(.65,.7,.08),mat(0x8bd3e6));win.position.set(sx*.95,Math.min(def.h*.65,def.h-.5),2.04);group.add(win)}
+ let door=new THREE.Mesh(new THREE.BoxGeometry(.7,1.35,.1),mat(0x77534a));door.position.set(0,.68,2.06);group.add(door);
+ group.position.set(x,0,z);scene.add(group);placedBuildings.set(id||('local-'+Date.now()+Math.random()),{group,type,x,z});
+}
+function placeSelectedBuilding(clientX,clientY){
+ if(!buildMode||!selectedBuilding||!player)return;
+ const rect=renderer.domElement.getBoundingClientRect();const ndc=new THREE.Vector2((clientX-rect.left)/rect.width*2-1,-((clientY-rect.top)/rect.height)*2+1);
+ const ray=new THREE.Raycaster();ray.setFromCamera(ndc,camera);const hit=ray.intersectObject(scene.children.find(o=>o.geometry&&o.geometry.type==='PlaneGeometry'&&o.material===grass)||scene.children[0],true);
+ let x,z;if(hit.length){x=hit[0].point.x;z=hit[0].point.z}else{x=player.position.x+Math.sin(cameraYaw)*7;z=player.position.z+Math.cos(cameraYaw)*7}
+ x=Math.round(x/2)*2;z=Math.round(z/2)*2;
+ if(wallet<selectedBuilding.cost){toast('Uang tidak cukup!');return}
+ wallet-=selectedBuilding.cost;moneyText();const id='b'+Date.now();addBuilding(selectedBuilding.id,x,z,id);
+ if(socket&&currentRoom)socket.emit('building-place',{id,type:selectedBuilding.id,x,z});
+ buildMode=false;selectedBuilding=null;document.getElementById('buildHint').style.display='none';toast('Bangunan berhasil dibuat! 🏗️');
+}
+renderer.domElement.addEventListener('pointerdown',e=>{if(!active)return;dragCam={x:e.clientX,y:e.clientY,moved:false};});
+renderer.domElement.addEventListener('pointermove',e=>{if(!dragCam||!active)return;let dx=e.clientX-dragCam.x,dy=e.clientY-dragCam.y;if(Math.abs(dx)+Math.abs(dy)>3)dragCam.moved=true;if(dragCam.moved&&!buildMode){cameraYaw-=dx*.008;cameraPitch=Math.max(.18,Math.min(1.05,cameraPitch+dy*.004));}dragCam.x=e.clientX;dragCam.y=e.clientY;});
+renderer.domElement.addEventListener('pointerup',e=>{if(!dragCam)return;if(buildMode&&dragCam.moved===false)placeSelectedBuilding(e.clientX,e.clientY);dragCam=null});
+renderer.domElement.addEventListener('pointercancel',()=>dragCam=null);
+setInterval(()=>{if(!active)return;gameMinutes=(gameMinutes+1)%(24*60);if(gameMinutes===0)gameDay++;clockText();
+ if(currentJob){let hour=Math.floor(gameMinutes/60);let shift=currentJob.shift;let start=parseInt(shift.slice(0,2)),end=parseInt(shift.slice(8,10));if(hour>=start&&hour<end&&lastSalaryDay!==gameDay){wallet+=currentJob.salary;lastSalaryDay=gameDay;moneyText();toast('Gaji harian diterima: 💰 '+currentJob.salary)}}
+},1000);
+
+window.startGame=startGame;
+window.howto=()=>{document.getElementById('menunote').textContent='PC: WASD / panah. HP: geser joystick bulat kiri bawah ke arah tujuan. Tombol Love, Hai, Dance untuk emote.'};
+window.emote=(s)=>{if(!active)return;toast('Kamu mengirim '+s+' ke dunia Ataraurel!');let t=document.createElement('div');t.textContent=s;t.style.cssText='position:absolute;left:50%;top:30%;font-size:48px;color:#e879ad;pointer-events:none;animation:float 1.3s forwards';document.body.appendChild(t);setTimeout(()=>t.remove(),1300)};
+function toast(s){let t=document.getElementById('toast');t.textContent=s;t.style.display='block';clearTimeout(window.tt);window.tt=setTimeout(()=>t.style.display='none',2300)}
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const stick=document.getElementById('stick'),nub=document.getElementById('nub');let pointer=null;
+stick.addEventListener('pointerdown',e=>{pointer=e.pointerId;stick.setPointerCapture(pointer);moveJoy(e)});
+stick.addEventListener('pointermove',e=>{if(pointer===e.pointerId)moveJoy(e)});
+function moveJoy(e){let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),s=Math.min(1,48/Math.max(1,len));joy.x=dx/48*s;joy.y=dy/48*s;nub.style.transform=`translate(${joy.x*34}px,${joy.y*34}px)`}
+function resetJoy(){pointer=null;joy.x=joy.y=0;nub.style.transform=''}stick.addEventListener('pointerup',resetJoy);stick.addEventListener('pointercancel',resetJoy);
+let last=0;function loop(ts){requestAnimationFrame(loop);let dt=Math.min(.04,(ts-last)/1000||0);last=ts;
+if(active&&player){let x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x;let z=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+joy.y;let l=Math.hypot(x,z);if(l>0){player.userData.leftArm.rotation.x=Math.sin(ts*.014)*.45;player.userData.rightArm.rotation.x=-Math.sin(ts*.014)*.45;player.userData.leftLeg.rotation.x=-Math.sin(ts*.014)*.38;player.userData.rightLeg.rotation.x=Math.sin(ts*.014)*.38;player.position.x+=x/l*dt*5;player.position.z+=z/l*5*dt;player.position.x=Math.max(-38,Math.min(38,player.position.x));player.position.z=Math.max(-42,Math.min(38,player.position.z));player.rotation.y=Math.atan2(x,z);if(socket&&currentRoom&&ts-moveSend>80){moveSend=ts;socket.emit('move',{x:player.position.x,z:player.position.z,rotation:player.rotation.y})}}else if(player){player.userData.leftArm.rotation.x*=.8;player.userData.rightArm.rotation.x*=.8;player.userData.leftLeg.rotation.x*=.8;player.userData.rightLeg.rotation.x*=.8}const dist=11;const targetCam=new THREE.Vector3(player.position.x+Math.sin(cameraYaw)*dist,player.position.y+3+Math.sin(cameraPitch)*dist,player.position.z+Math.cos(cameraYaw)*dist*Math.cos(cameraPitch));camera.position.lerp(targetCam,.12);camera.lookAt(player.position.x,1.2,player.position.z)}
+renderer.render(scene,camera)}
+requestAnimationFrame(loop);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+<style>@keyframes float{0%{opacity:0;transform:translate(-50%,20px)}20%{opacity:1}100%{opacity:0;transform:translate(-50%,-90px)}}</style>
+</body></html>
